@@ -129,3 +129,14 @@ using(bucket_id='our-little-world' and public.is_couple_member(((storage.foldern
 
 -- Optional: enable realtime notifications. If already added, this block safely ignores it.
 do $$ begin alter publication supabase_realtime add table public.notifications; exception when duplicate_object then null; when undefined_object then null; end $$;
+
+
+-- Shared couple goals checklist
+create table if not exists public.couple_goals (id uuid primary key default gen_random_uuid(),couple_id uuid not null references public.couples(id) on delete cascade,created_by uuid not null references auth.users(id),title text not null check (char_length(trim(title)) between 1 and 240),is_completed boolean not null default false,completed_by uuid references auth.users(id),completed_at timestamptz,created_at timestamptz not null default now());
+alter table public.couple_goals enable row level security;
+revoke all on table public.couple_goals from anon, authenticated;
+grant select, insert, update, delete on table public.couple_goals to authenticated;
+create policy "Couple members can read goals" on public.couple_goals for select to authenticated using (public.is_couple_member(couple_id));
+create policy "Couple members can add goals as themselves" on public.couple_goals for insert to authenticated with check (public.is_couple_member(couple_id) and created_by = (select auth.uid()));
+create policy "Couple members can update goals" on public.couple_goals for update to authenticated using (public.is_couple_member(couple_id)) with check (public.is_couple_member(couple_id));
+create policy "Couple members can delete goals" on public.couple_goals for delete to authenticated using (public.is_couple_member(couple_id));
